@@ -115,7 +115,7 @@ The validation spec is the source of truth for full validation. Registered profi
 |---------|---------------------|---------------------|---------------------|-----------------|
 | default | `reliable-agent-pddl` (`https://github.com/anton-pershin/reliable-agent-pddl`) | AC1–AC7 | None; use Section 3 defaults. | Authoritative for project-level acceptance. |
 | blocksworld_hard | `reliable-agent-pddl` (`https://github.com/anton-pershin/reliable-agent-pddl`) | AC1–AC7 | None; use Section 3 defaults. | Supplementary full evaluation; cannot substitute for `default` when certifying project acceptance. |
-| appworld | `reliable-agent-appworld` (`https://github.com/anton-pershin/reliable-agent-appworld`) | AC1, AC2, AC3, AC7 | None; use Section 3 defaults. | Authoritative for project-level acceptance. |
+| appworld | `reliable-agent-appworld` (`https://github.com/anton-pershin/reliable-agent-appworld`) | AC1, AC2, AC3, AC7 | `AC7.time_limit_seconds = 1200` | Authoritative for project-level acceptance. |
 
 An accepted `default` implementation integrated into the PDDL solution's main branch completes that solution project. A `blocksworld_hard` result provides additional evidence and may be required by an individual increment spec, but it is not independently sufficient or necessary for PDDL project-level acceptance. An accepted `appworld` implementation integrated into the AppWorld solution's main branch completes that solution project. Profiles and partial results cannot substitute for one another's authoritative acceptance role.
 
