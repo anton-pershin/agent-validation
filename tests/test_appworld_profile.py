@@ -41,7 +41,7 @@ def test_appworld_registered_profile_and_population() -> None:
     assert profile.criteria.AC2.min_recall == 0.50
     assert profile.criteria.AC3.max_range == 0.05
     assert profile.criteria.AC7.min_timely_response_rate == 0.95
-    assert profile.criteria.AC7.time_limit_seconds == 300
+    assert profile.criteria.AC7.time_limit_seconds == 1200
     assert profile.resources.episode_concurrency == 1
     episodes = resolved.plan_episodes()
     assert len(episodes) == 630

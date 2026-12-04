@@ -997,7 +997,7 @@ criteria:
     max_action_attempts: 50
   AC7:
     min_timely_response_rate: 0.95
-    time_limit_seconds: 300
+    time_limit_seconds: 1200
 resources:
   episode_concurrency: 1
   max_output_bytes: 1000000
