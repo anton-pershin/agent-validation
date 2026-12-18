@@ -59,6 +59,8 @@
 | Registered-base resolution | Loading a registered profile and retaining its identity, content hash, and base directory independently of the effective configuration. |
 | Complete-configuration validation | Validation of every required field, nested value, and reference in a submitted partial configuration without filling omitted fields from defaults. |
 | Effective configuration | The active resolved configuration together with the immutable registered-base identity and base-directory context used to plan and execute a run. |
+| `fixed_solution_overrides` | Ordered solution arguments fixed by the active resolved profile. They are included in configuration discovery and hashes, and callers cannot set any option fixed by them. |
+| Effective solution argument template | The ordered fixed arguments followed by non-fixed caller arguments, before repeat substitution. The run manifest retains this template. |
 | Run-aware error | An error raised after run allocation that carries its run ID and artifact location for CLI or HTTP reporting. |
 
 ### Evaluation and metric layer
