@@ -12,6 +12,7 @@ from urllib.parse import unquote, urlsplit
 from .config import ValidationProfile
 from .contracts import ValidationRequest
 from .errors import InvalidRequestError
+from .solution_arguments import parse_solution_overrides
 
 _COMMIT_RE = re.compile(r"^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$")
 _SENSITIVE_KEY_RE = re.compile(
@@ -154,16 +155,6 @@ def validate_repo(repo: str) -> str:
     return repo
 
 
-def parse_solution_overrides(overrides: str) -> list[str]:
-    try:
-        arguments = shlex.split(overrides, posix=True)
-    except ValueError as exc:
-        raise InvalidRequestError(f"Cannot parse solution_overrides: {exc}") from exc
-    if len(arguments) > 128:
-        raise InvalidRequestError("solution_overrides contains more than 128 arguments")
-    return arguments
-
-
 def redact_text(value: str, secret_values: set[str] | None = None) -> str:
     value = _URL_CREDENTIALS_RE.sub(r"\1<redacted>@", value)
     value = _OPTION_SECRET_RE.sub(r"\1<redacted>", value)
@@ -224,8 +215,16 @@ def redact_data(
             key_text = str(key)
             if _SENSITIVE_KEY_RE.search(key_text):
                 redacted[key_text] = "<redacted>"
-            elif key_text == "solution_overrides" and isinstance(item, str):
+            elif key_text in {"solution_overrides", "fixed_solution_overrides"} and isinstance(
+                item, str
+            ):
                 redacted[key_text] = redact_solution_overrides(item, secret_values)
+            elif key_text == "effective_solution_arguments" and isinstance(item, list) and all(
+                isinstance(argument, str) for argument in item
+            ):
+                redacted[key_text] = shlex.split(
+                    redact_solution_overrides(shlex.join(item), secret_values)
+                )
             elif isinstance(item, str) and _protect_string(key_text, item, trusted_structure):
                 redacted[key_text] = redact_text(item)
             else:

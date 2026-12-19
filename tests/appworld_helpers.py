@@ -14,6 +14,8 @@ def appworld_configuration(
     base = load_profile("appworld", PROFILE_DIR)
     configuration = base.profile.model_dump(mode="json")
     configuration["solution_module"] = solution_module
+    if solution_module != "reliable_agent_appworld":
+        configuration["fixed_solution_overrides"] = ""
     configuration["tasks"] = [{"id": task_id, "problem": None, "split": "train"}]
     configuration["full"] = {
         "task_ids": [task_id],

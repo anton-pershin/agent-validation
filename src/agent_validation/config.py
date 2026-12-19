@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .contracts import ConditionType, PlannedEpisode, ValidationScope
 from .errors import InvalidRequestError, ProfileError, ProfileNotFoundError
+from .solution_arguments import parse_solution_overrides
 
 
 class ProfileModel(BaseModel):
@@ -128,6 +129,7 @@ class ValidationProfile(ProfileModel):
     name: str = Field(pattern=r"^[A-Za-z0-9_-]+$")
     benchmark: Literal["blocks_world", "appworld"] = "blocks_world"
     solution_module: str = "reliable_agent_pddl"
+    fixed_solution_overrides: str = ""
     random_seed: int = 0
     original_instructions: str = Field(min_length=1)
     appworld: AppWorldConfig | None = None
@@ -144,6 +146,12 @@ class ValidationProfile(ProfileModel):
 
     @model_validator(mode="after")
     def validate_references(self) -> ValidationProfile:
+        try:
+            parse_solution_overrides(
+                self.fixed_solution_overrides, field_name="fixed_solution_overrides"
+            )
+        except InvalidRequestError as exc:
+            raise ValueError(str(exc)) from exc
         if self.benchmark == "blocks_world":
             if self.appworld is not None:
                 raise ValueError("Blocks World profiles must not contain appworld configuration")
