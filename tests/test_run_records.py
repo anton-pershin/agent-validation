@@ -209,6 +209,30 @@ def test_secret_redaction_preserves_token_count_settings(service_settings) -> No
         "--api-key",
         "<redacted>",
     ]
+    argument_evidence = redact_data(
+        {
+            "fixed_solution_overrides": "--plan-max-output-tokens 3000 --api-key 3000",
+            "effective_solution_arguments": [
+                "--plan-max-output-tokens",
+                "3000",
+                "--api-key",
+                "3000",
+            ],
+        },
+        {"3000"},
+    )
+    assert shlex.split(argument_evidence["fixed_solution_overrides"]) == [
+        "--plan-max-output-tokens",
+        "3000",
+        "--api-key",
+        "<redacted>",
+    ]
+    assert argument_evidence["effective_solution_arguments"] == [
+        "--plan-max-output-tokens",
+        "3000",
+        "--api-key",
+        "<redacted>",
+    ]
     label = redact_data(
         {"solution_overrides": "--label provider-secret --plan-max-output-tokens 3000"},
         {"provider-secret", "3"},
@@ -221,6 +245,55 @@ def test_secret_redaction_preserves_token_count_settings(service_settings) -> No
     ):
         assert expected in embedded_secret_values(text)
         assert expected not in redact_text(text, embedded_secret_values(text))
+
+
+def test_fixed_option_conflict_is_rejected_before_run_allocation(service_settings) -> None:
+    configuration = configuration_for(service_settings)
+    configuration["fixed_solution_overrides"] = "--model openai:fixed --thinking"
+    response = TestClient(create_app(service_settings)).post(
+        "/validate_partial",
+        json={
+            "repo": "/unused",
+            "commit": COMMIT,
+            "solution_overrides": "--no-thinking",
+            "configuration": configuration,
+        },
+    )
+    assert response.status_code == 400
+    assert "fixed by the profile" in response.text
+    assert not service_settings.artifact_root.exists()
+
+
+def test_fixed_option_conflict_returns_cli_error_before_run_allocation(
+    service_settings, monkeypatch, tmp_path: Path, capsys
+) -> None:
+    configuration = configuration_for(service_settings)
+    configuration["fixed_solution_overrides"] = "--model openai:fixed --thinking"
+    partial_path = tmp_path / "partial.json"
+    partial_path.write_text(json.dumps(configuration), encoding="utf-8")
+    monkeypatch.setenv("AGENT_VALIDATION_PROFILE_DIR", str(service_settings.profile_dir))
+    monkeypatch.setenv("AGENT_VALIDATION_ARTIFACT_DIR", str(service_settings.artifact_root))
+    monkeypatch.setenv("AGENT_VALIDATION_TEMP_DIR", str(service_settings.temporary_root))
+    status = cli_main(
+        ValidationScope.PARTIAL,
+        [
+            "--repo",
+            "/unused",
+            "--commit",
+            COMMIT,
+            "--output-json",
+            str(tmp_path / "result.json"),
+            "--solution-overrides",
+            "--mod openai:caller",
+            "--profile",
+            "test",
+            "--partial-config",
+            str(partial_path),
+        ],
+    )
+    assert status == 1
+    assert "fixed by the profile" in capsys.readouterr().err
+    assert not service_settings.artifact_root.exists()
 
 
 def test_scope_configuration_is_required_before_run_allocation(service_settings) -> None:

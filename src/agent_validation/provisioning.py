@@ -28,7 +28,7 @@ class RevisionPreparer:
         self,
         repo: str,
         commit: str,
-        solution_overrides: str,
+        solution_overrides: str | list[str],
         resolved_profile: ResolvedProfile,
         temporary_parent: Path,
         secret_values: set[str] | None = None,
@@ -36,7 +36,11 @@ class RevisionPreparer:
         self.repo = validate_repo(repo)
         self.requested_commit = validate_commit(commit)
         self.resolved_profile = resolved_profile
-        self.override_arguments = parse_solution_overrides(solution_overrides)
+        self.override_arguments = (
+            parse_solution_overrides(solution_overrides)
+            if isinstance(solution_overrides, str)
+            else list(solution_overrides)
+        )
         self.secret_values = secret_values or set()
         temporary_parent.mkdir(parents=True, exist_ok=True)
         self.temporary_root = Path(

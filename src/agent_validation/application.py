@@ -46,12 +46,12 @@ from .security import (
     collect_secret_values,
     configuration_secret_values,
     embedded_secret_values,
-    parse_solution_overrides,
     redact_data,
     redact_text,
     validate_commit,
     validate_repo,
 )
+from .solution_arguments import resolve_solution_arguments
 from .storage import RunStore
 
 
@@ -134,7 +134,6 @@ class ValidationApplication:
     ) -> ValidationResult:
         validate_repo(request.repo)
         validate_commit(request.commit)
-        parse_solution_overrides(request.solution_overrides)
         if validation_scope == ValidationScope.FULL and configuration is not None:
             raise InvalidRequestError("Full validation does not accept a modified configuration")
         if validation_scope == ValidationScope.PARTIAL and configuration is None:
@@ -146,10 +145,13 @@ class ValidationApplication:
             if validation_scope == ValidationScope.FULL
             else resolve_partial_profile(base, configuration or {})
         )
+        effective_solution_arguments = resolve_solution_arguments(
+            resolved.profile.fixed_solution_overrides, request.solution_overrides
+        )
         secret_values = collect_secret_values(request, resolved.profile)
         store = self._allocate_run(secret_values)
         run_configuration = self._initial_manifest(
-            store, request, resolved, validation_scope
+            store, request, resolved, validation_scope, effective_solution_arguments
         )
         revision: RevisionPreparer | None = None
         try:
@@ -170,7 +172,7 @@ class ValidationApplication:
             revision = RevisionPreparer(
                 request.repo,
                 request.commit,
-                request.solution_overrides,
+                effective_solution_arguments,
                 resolved,
                 self.settings.temporary_root,
                 secret_values,
@@ -279,6 +281,7 @@ class ValidationApplication:
         request: ValidationRequest,
         resolved: ResolvedProfile,
         validation_scope: ValidationScope,
+        effective_solution_arguments: list[str],
     ) -> RunManifest:
         now = datetime.now(UTC).isoformat()
         return RunManifest(
@@ -289,6 +292,7 @@ class ValidationApplication:
             requested_repo=request.repo,
             requested_commit=request.commit,
             solution_overrides=request.solution_overrides,
+            effective_solution_arguments=effective_solution_arguments,
             base_profile=resolved.base_profile_name,
             profile_path=str(resolved.path),
             profile_sha256=resolved.sha256,
