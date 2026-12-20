@@ -123,6 +123,7 @@ class RunManifest(ContractModel):
     requested_commit: str
     verified_commit: str | None = None
     solution_overrides: str
+    effective_solution_arguments: list[str] = Field(default_factory=list)
     base_profile: str
     profile_path: str
     profile_sha256: str

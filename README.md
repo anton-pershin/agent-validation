@@ -1,6 +1,6 @@
 # Agent validation service
 
-This service evaluates an exact solution commit against either a registered full-validation profile or a complete caller-supplied partial configuration. The `default` profile evaluates `reliable-agent-pddl` with PDDL Blocks World tasks, repeated runs, prompt variants, and transient action failures. It is authoritative for PDDL project-level acceptance; `blocksworld_hard` provides supplementary full-validation evidence and cannot substitute for `default`. The `appworld` profile evaluates `reliable-agent-appworld` on 315 pinned AppWorld train, dev, and test_normal tasks with two repeats and is authoritative for that solution's project-level acceptance.
+This service evaluates an exact solution commit against either a registered full-validation profile or a complete caller-supplied partial configuration. The `default` profile evaluates `reliable-agent-pddl` with PDDL Blocks World tasks, repeated runs, prompt variants, and transient action failures. It is authoritative for PDDL project-level acceptance; `blocksworld_hard` provides supplementary full-validation evidence and cannot substitute for `default`. For `reliable-agent-appworld`, `appworld` evaluates the self-hosted `qwen/qwen3.5-9b` reference configuration, while `appworld_qwen3_6_27b` evaluates `qwen3.6-27b` and is authoritative for project-level acceptance. Both AppWorld profiles use 315 pinned train, dev, and test_normal tasks with two repeats.
 
 Validation computes VM1–VM10 and evaluates AC1–AC7. Metric keys combine stable VM identifiers with informative names, such as `VM1/unperturbed_overall_success_rate` and `VM5/prompt_variant_overall_success_rate_loss/concise`. VM5 is the signed unperturbed-minus-variant success-rate difference: positive values are losses and negative values are gains. VM2 and VM3 are computed as `1.0` when their denominators are zero; retained evidence lists these instances in `vacuous_metrics`.
 
@@ -118,13 +118,13 @@ A completed validation returns HTTP 200, including when criteria are valid or in
 
 ## Solution contract
 
-The service clones the repository into a temporary directory, checks out and verifies the exact commit, creates a fresh virtual environment, and installs the solution without editable mode. It starts `python -m <solution_module>` once for each episode, using the active profile's configured module (`reliable_agent_pddl` for PDDL profiles and `reliable_agent_appworld` for AppWorld). Arguments from `solution_overrides` are parsed without a shell. The `{repeat}` substring is replaced with the episode's one-based repeat number, so `--seed {repeat}` supplies a different seed for each repeat.
+The service clones the repository into a temporary directory, checks out and verifies the exact commit, creates a fresh virtual environment, and installs the solution without editable mode. It starts `python -m <solution_module>` once for each episode, using the active profile's configured module (`reliable_agent_pddl` for PDDL profiles and `reliable_agent_appworld` for AppWorld). A profile may pin model or generation settings through `fixed_solution_overrides`. Fixed arguments precede non-fixed caller arguments from `solution_overrides`; any caller attempt to set a fixed option is rejected before run allocation, including negated or abbreviated long options. Arguments are parsed without a shell. The `{repeat}` substring is then replaced with the episode's one-based repeat number, so `--seed {repeat}` supplies a different seed for each repeat. The run manifest retains the original caller overrides and complete effective argument template.
 
 The process communicates through versioned JSON Lines on standard input and output. Standard output carries protocol messages only. Standard error carries solution logs. See [the solution interface](docs/solution-interface.md).
 
 ## Profiles and environment
 
-Registered profiles are full-validation-only YAML files in `config/profiles`; the available names are `default`, `blocksworld_hard`, and `appworld`. They have no predefined partial subsections. A profile defines its benchmark, task identities and sources, conditions, repeats, thresholds, time and interaction limits, resource limits, and environment variables forwarded to the solution. PDDL problem paths are relative to the registered profile file. AppWorld tasks use pinned package/data identities and split task IDs instead. Full validation never applies caller modifications.
+Registered profiles are full-validation-only YAML files in `config/profiles`; the available names are `default`, `blocksworld_hard`, `appworld`, and `appworld_qwen3_6_27b`. They have no predefined partial subsections. A profile defines its benchmark, task identities and sources, conditions, repeats, thresholds, time and interaction limits, resource limits, optional fixed solution arguments, and environment variables forwarded to the solution. PDDL problem paths are relative to the registered profile file. AppWorld tasks use pinned package/data identities and split task IDs instead. Full validation never applies caller modifications.
 
 The `default` full profile has 20 distinct tasks and 10 repeats per condition, producing 840 episodes. `pick_up_failure` is eligible for 15 tasks that require pick-up, and `unstack_failure` is eligible for nine stacked tasks. It is the authoritative profile for `reliable-agent-pddl` project-level acceptance.
 
@@ -132,7 +132,7 @@ The `blocksworld_hard` full profile has the same acceptance thresholds as `defau
 
 ### AppWorld profile and provisioning
 
-The `appworld` profile pins `appworld==0.1.3.post1`, source commit `66ad8099e12188ece0d3fe45e661dbc01880813b`, and data version `0.1.0`. Its full population contains all 90 train, 57 dev, and 168 test_normal tasks: 315 unique tasks and 630 unperturbed episodes at two repeats. Test_challenge is excluded. The profile selects AC1, AC2, AC3, and AC7 with the validation-spec defaults. AC4, AC5, and AC6 are absent because the solution constitution omits their requirements.
+Both AppWorld profiles pin `appworld==0.1.3.post1`, source commit `66ad8099e12188ece0d3fe45e661dbc01880813b`, and data version `0.1.0`. Each full population contains all 90 train, 57 dev, and 168 test_normal tasks: 315 unique tasks and 630 unperturbed episodes at two repeats. Test_challenge is excluded. Both select AC1, AC2, AC3, and AC7 with the validation-spec defaults and the 1200-second AC7 limit. AC4, AC5, and AC6 are absent because the solution constitution omits their requirements. `appworld` fixes `openai:qwen/qwen3.5-9b` as reference evidence; `appworld_qwen3_6_27b` fixes `openai:qwen3.6-27b` and determines project completion. Their remaining fixed output, thinking, sampling, and maximum-token arguments are identical. Provider base URLs and credentials remain environment settings.
 
 AppWorld uses a separate Python runtime because its released dependencies conflict with the validator environment. Provision the locked runtime and verified data once from the main validator environment:
 
@@ -151,15 +151,15 @@ The provisioning command checks the approved wheel and data SHA-256 values, inst
 .venv/bin/python validation_cli.py \
   --repo https://github.com/anton-pershin/reliable-agent-appworld.git \
   --commit FULL_COMMIT_HASH \
-  --output-json artifacts/appworld-full-result.json \
-  --profile appworld
+  --output-json artifacts/appworld-qwen3-6-full-result.json \
+  --profile appworld_qwen3_6_27b
 ```
 
 Each episode starts a fresh AppWorld stdio execution worker with a unique experiment directory. The worker loads no ground truth and applies a Linux Landlock allowlist for runtime files, public task inputs, its own output, and episode-local temporary files. A per-episode self-test must prove that the task's ground-truth directory cannot be opened. AppWorld's standard safety guards remain enabled but are not treated as a private-data boundary. The worker receives no provider or provisioning credentials and communicates public task data and code-execution output only.
 
 After the solution's final response, the execution worker reports AppWorld task completion and closes. A separate trusted evaluator process, which never executes agent code, privately evaluates the saved state, returns evidence, and exits. Ground truth and evaluation reports are never sent to the solution. Per-episode evidence includes the Landlock ABI and execution/evaluator resource observations on success and available failure paths. Temporary experiment output is removed after evidence is retained. No benchmark worker remains while validation is idle.
 
-For routine partial validation, fetch `/profiles/appworld/configuration`, keep the complete configuration, and modify `full.task_ids`, `full.repeats`, acceptance scope, worker limits, or resources before submission. There is no fixed AppWorld partial preset. Use at least two repeats when AC3 remains selected; a one-repeat diagnostic configuration must omit AC3 if it is intended to produce only computable criteria.
+For routine partial validation, fetch `/profiles/appworld/configuration` or `/profiles/appworld_qwen3_6_27b/configuration`, keep the complete configuration, and modify `full.task_ids`, `full.repeats`, acceptance scope, worker limits, resources, or `fixed_solution_overrides` before submission. Model changes belong in the complete partial configuration, not conflicting caller overrides. There is no fixed AppWorld partial preset. Use at least two repeats when AC3 remains selected; a one-repeat diagnostic configuration must omit AC3 if it is intended to produce only computable criteria.
 
 ### AppWorld resource controls
 
@@ -193,7 +193,7 @@ Only provider variables named in the profile and required system variables reach
 
 Every validation that passes request and configuration validation receives a unique `run_id` and a new directory at `artifacts_location` before provisioning. The service immediately writes `run.json` with status `running`; malformed requests rejected before allocation do not receive synthetic run identifiers. Each evidence directory contains:
 
-- `run.json`: the run manifest, including requested and verified solution commits, repository and overrides, validation scope, registered base profile and content hash, complete resolved configuration and hash, exact validator Git revision and clean/dirty state, staged, unstaged, and untracked changes with their diff, runtime, platform, validator and resolved solution dependency versions, artifact references, and run status;
+- `run.json`: the run manifest, including requested and verified solution commits, repository and caller overrides, fixed and effective solution arguments, validation scope, registered base profile and content hash, complete resolved configuration and hash, exact validator Git revision and clean/dirty state, staged, unstaged, and untracked changes with their diff, runtime, platform, validator and resolved solution dependency versions, artifact references, and run status;
 - `planned_episodes.json` and `episodes.jsonl`: the complete population and observations;
 - `provisioning.json`: bounded provisioning logs, with the resolved solution dependency manifest in `run.json`;
 - `episodes/<id>/`: protocol messages, solution logs, and the episode record;
@@ -205,7 +205,7 @@ The terminal run status is `completed`, `failed`, or cooperatively `aborted`. Ru
 
 The evidence directory remains after success or failure. Temporary checkouts, virtual environments, workspaces, and AppWorld experiment outputs are removed. Each episode has a separate HOME, workspace, and virtual-environment runtime copy. Changes to one episode's installed files cannot affect another episode. Linux child-subreaper supervisors contain solution and provisioning process trees, including children that create new sessions or become orphaned. AppWorld adds a fresh supervised worker per episode with unique output and bounded standard input/output. Process groups and tracked descendants are terminated after each episode.
 
-A criterion with `accepted` status in a partial result is accepted only over that diagnostic configuration. No partial result certifies the solution as accepted. Only a completed full-validation result from the unchanged authoritative profile with every in-scope criterion accepted can certify project-level acceptance: `default` for `reliable-agent-pddl` and `appworld` for `reliable-agent-appworld`. `blocksworld_hard` remains supplementary. Project completion additionally requires the accepted implementation to be integrated into the applicable solution's main branch.
+A criterion with `accepted` status in a partial result is accepted only over that diagnostic configuration. No partial result certifies the solution as accepted. Only a completed full-validation result from the unchanged authoritative profile with every in-scope criterion accepted can certify project-level acceptance: `default` for `reliable-agent-pddl` and `appworld_qwen3_6_27b` for `reliable-agent-appworld`. `blocksworld_hard` remains supplementary for PDDL. The AppWorld `appworld` result certifies only its Qwen3.5 reference configuration and does not block project completion. Project completion additionally requires the accepted implementation to be integrated into the applicable solution's main branch.
 
 The validation service does not own the solution's full-validation history. In the solution management repository, append every completed, failed, or aborted full run to `.internal/validation-results.md`, recording its run ID, related spec when applicable, solution commit, run status, and the returned `artifacts_location`. Partial runs do not belong in that history.
 

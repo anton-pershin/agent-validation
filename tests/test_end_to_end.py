@@ -111,6 +111,36 @@ def test_repeat_placeholder_reaches_each_episode_solution(
     assert configuration["solution_overrides"] == "--behavior echo_seed --seed {repeat}"
 
 
+def test_fixed_and_caller_arguments_reach_episodes_and_manifest(
+    service_settings: ServiceSettings, git_solution
+) -> None:
+    repo, first, _ = git_solution
+    configuration = configuration_for(service_settings)
+    configuration["fixed_solution_overrides"] = "--behavior echo_seed"
+    request = ValidationRequest(
+        repo=str(repo), commit=first, solution_overrides="--seed {repeat}"
+    )
+    ValidationApplication(service_settings).validate(
+        request, ValidationScope.PARTIAL, configuration=configuration
+    )
+
+    run_directory = run_directories(service_settings)[0]
+    records = records_for(run_directory)
+    assert {record.answer for record in records} == {"1", "2"}
+    assert all(record.answer == str(record.repeat) for record in records)
+    manifest = json.loads((run_directory / "run.json").read_text())
+    assert manifest["resolved_configuration"]["fixed_solution_overrides"] == (
+        "--behavior echo_seed"
+    )
+    assert manifest["solution_overrides"] == "--seed {repeat}"
+    assert manifest["effective_solution_arguments"] == [
+        "--behavior",
+        "echo_seed",
+        "--seed",
+        "{repeat}",
+    ]
+
+
 def test_exact_commit_evidence_recomputation_and_cleanup(
     service_settings: ServiceSettings, git_solution
 ) -> None:

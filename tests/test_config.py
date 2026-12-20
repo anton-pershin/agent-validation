@@ -55,6 +55,22 @@ def test_complete_configuration_round_trip_and_base_immutability(test_profile) -
     assert "partial" not in complete_configuration_schema()["properties"]
 
 
+def test_fixed_solution_overrides_configuration_and_hash(test_profile) -> None:
+    profile_dir, _ = test_profile
+    base = load_profile("test", profile_dir)
+    assert base.profile.fixed_solution_overrides == ""
+    schema = complete_configuration_schema()
+    assert schema["properties"]["fixed_solution_overrides"]["type"] == "string"
+    assert "fixed_solution_overrides" in schema["required"]
+
+    configuration = base.profile.model_dump(mode="json")
+    configuration["fixed_solution_overrides"] = "--model openai:qwen3.6-27b"
+    changed = resolve_partial_profile(base, configuration)
+    assert changed.profile.fixed_solution_overrides == "--model openai:qwen3.6-27b"
+    assert changed.effective_sha256 != base.effective_sha256
+    assert changed.sha256 == base.sha256
+
+
 def test_partial_configuration_can_modify_effective_settings(test_profile) -> None:
     profile_dir, _ = test_profile
     base = load_profile("test", profile_dir)
@@ -84,6 +100,14 @@ def test_partial_configuration_can_modify_effective_settings(test_profile) -> No
     assert base.profile.acceptance_criteria == [f"AC{index}" for index in range(1, 8)]
     unchanged = resolve_partial_profile(base, base.profile.model_dump(mode="json"))
     assert len(unchanged.plan_episodes()) == len(base.plan_episodes())
+
+
+def test_profile_rejects_malformed_fixed_solution_overrides(test_profile) -> None:
+    profile_dir, data = test_profile
+    data["fixed_solution_overrides"] = "'unterminated"
+    (profile_dir / "test.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ProfileError, match="Cannot parse fixed_solution_overrides"):
+        load_profile("test", profile_dir)
 
 
 def test_profile_rejects_unknown_references(test_profile) -> None:

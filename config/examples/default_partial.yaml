@@ -2,6 +2,7 @@ name: default
 benchmark: blocks_world
 appworld: null
 solution_module: reliable_agent_pddl
+fixed_solution_overrides: ""
 random_seed: 0
 original_instructions: >-
   Solve the Blocks World task in the supplied PDDL problem. Use the available
