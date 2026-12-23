@@ -205,7 +205,7 @@ Both profiles fix the provider-qualified model, output mode, thinking setting, s
 `appworld_qwen3_6_27b`:
 
 ```text
---model openai:qwen3.6-27b --output-mode auto --thinking --temperature 0.6 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repetition-penalty 1.0 --max-output-tokens 2048
+--model openai:qwen3.6-27b --output-mode auto --thinking --temperature 0.6 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repetition-penalty 1.0 --max-output-tokens 4096
 ```
 
 The two fixed argument strings differ in the model identifier and maximum output tokens. Provider base URLs and credentials remain runtime environment settings. The profile's `random_seed = 0` controls validation planning and does not fix model generation. Callers may override non-fixed settings such as logging, timeouts, and action budgets under the existing contract.

@@ -58,7 +58,7 @@ def test_per_model_appworld_profiles_have_fixed_arguments(tmp_path: Path) -> Non
         "--min-p 0 --presence-penalty 0 --repetition-penalty 1.0 "
     )
     reference_arguments = common + "--max-output-tokens 1024"
-    completion_arguments = common + "--max-output-tokens 2048"
+    completion_arguments = common + "--max-output-tokens 4096"
     reference = load_profile("appworld", PROFILE_DIR)
     completion = load_profile("appworld_qwen3_6_27b", PROFILE_DIR)
     assert reference.profile.fixed_solution_overrides == (
