@@ -56,15 +56,16 @@ def test_per_model_appworld_profiles_have_fixed_arguments(tmp_path: Path) -> Non
     common = (
         "--output-mode auto --thinking --temperature 0.6 --top-p 0.95 --top-k 20 "
         "--min-p 0 --presence-penalty 0 --repetition-penalty 1.0 "
-        "--max-output-tokens 1024"
     )
+    reference_arguments = common + "--max-output-tokens 1024"
+    completion_arguments = common + "--max-output-tokens 4096"
     reference = load_profile("appworld", PROFILE_DIR)
     completion = load_profile("appworld_qwen3_6_27b", PROFILE_DIR)
     assert reference.profile.fixed_solution_overrides == (
-        "--model openai:qwen/qwen3.5-9b " + common
+        "--model openai:qwen/qwen3.5-9b " + reference_arguments
     )
     assert completion.profile.fixed_solution_overrides == (
-        "--model openai:qwen3.6-27b " + common
+        "--model openai:qwen3.6-27b " + completion_arguments
     )
     assert len(reference.plan_episodes()) == 630
     assert len(completion.plan_episodes()) == 630
@@ -88,7 +89,7 @@ def test_per_model_appworld_profiles_have_fixed_arguments(tmp_path: Path) -> Non
     assert response.status_code == 200
     document = response.json()
     assert document["configuration"]["fixed_solution_overrides"] == (
-        "--model openai:qwen3.6-27b " + common
+        "--model openai:qwen3.6-27b " + completion_arguments
     )
     assert "fixed_solution_overrides" in document["schema"]["required"]
 

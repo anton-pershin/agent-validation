@@ -4,7 +4,7 @@ solution_module: reliable_agent_appworld
 fixed_solution_overrides: >-
   --model openai:qwen3.6-27b --output-mode auto --thinking --temperature 0.6
   --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repetition-penalty 1.0
-  --max-output-tokens 1024
+  --max-output-tokens 4096
 random_seed: 0
 original_instructions: Complete the supplied AppWorld task with the execute_code tool. The stateful Python
   shell provides apis and requester objects. Use the API Docs APIs to discover public API schemas and
